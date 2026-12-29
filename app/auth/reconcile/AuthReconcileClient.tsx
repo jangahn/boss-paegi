@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/Link";
-import type {
-  AuthReconcileInput,
+import {
+  AUTH_RECONCILE_ROUNDS_KEY,
+  nextAuthReconcileRounds,
+  type AuthReconcileInput,
 } from "@/lib/auth-reconcile";
 import {
   clearBrowserSupabaseAuthStorageExclusive,
@@ -26,6 +28,28 @@ export function AuthReconcileClient({
   const [failed, setFailed] = useState(false);
   const attemptRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
+
+  const leave = useCallback((next: string) => {
+    let rounds: string | null = "";
+    try {
+      rounds = nextAuthReconcileRounds(
+        sessionStorage.getItem(AUTH_RECONCILE_ROUNDS_KEY),
+        Date.now(),
+      );
+      if (rounds === null) {
+        sessionStorage.removeItem(AUTH_RECONCILE_ROUNDS_KEY);
+      } else {
+        sessionStorage.setItem(AUTH_RECONCILE_ROUNDS_KEY, rounds);
+      }
+    } catch {
+      /* sessionStorage 불가 — 횟수를 세지 않고 진행 */
+    }
+    if (rounds === null) {
+      setFailed(true);
+      return;
+    }
+    window.location.replace(next);
+  }, []);
 
   const run = useCallback(() => {
     if (input === null) return;
@@ -89,7 +113,7 @@ export function AuthReconcileClient({
       }
       clearProfileCache();
       clearSentryIdentity();
-      window.location.replace(input.next);
+      leave(input.next);
     })().catch((error: unknown) => {
       if (
         error instanceof Error &&
@@ -101,7 +125,7 @@ export function AuthReconcileClient({
         // Another tab completed a newer login after the proxy redirect. The
         // stale expected UUIDs have caused no mutation; let the proxy judge
         // the newly current session instead of trapping it on this page.
-        window.location.replace(input.next);
+        leave(input.next);
         return;
       }
       if (
@@ -111,7 +135,7 @@ export function AuthReconcileClient({
         setFailed(true);
       }
     });
-  }, [input]);
+  }, [input, leave]);
 
   useEffect(() => {
     run();

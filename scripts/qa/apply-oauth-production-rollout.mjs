@@ -707,6 +707,23 @@ export function readOAuthCatalogFunctionManifest(
   return entries;
 }
 
+/**
+ * 0093 뒤 마이그레이션이 다시 정의한 함수를 마지막 정의로 바꾼다. 현재 스키마를 검사할 때만 쓰고,
+ * 운영 롤아웃 단계는 0093 적용 직후를 보므로 0093 본문 그대로를 검사한다.
+ */
+export function withRedefinedOAuthFunctions(manifest, redefinitions) {
+  return redefinitions.reduce((entries, { name, sql }) => {
+    if (!entries.some((entry) => entry.name === name)) {
+      throw new Error("oauth_function_body_manifest_invalid");
+    }
+    return entries.map((entry) =>
+      entry.name === name
+        ? readFunctionDefinition(sql, name, name, entry.executeAcl)
+        : entry,
+    );
+  }, manifest);
+}
+
 function exactCommit(value, reason) {
   const normalized =
     typeof value === "string" ? value.trim().toLowerCase() : "";

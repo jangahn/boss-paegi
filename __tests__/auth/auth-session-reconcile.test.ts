@@ -8,6 +8,7 @@ import {
   authReconcileNonRootCookiePaths,
   authReconcilePath,
   authReconcileSessionCasMatches,
+  nextAuthReconcileRounds,
   parseAuthReconcileSearchParams,
   type AuthReconcileInput,
   type AuthReconcileSessionCas,
@@ -615,6 +616,9 @@ test("browser reconciliation fences refresh and deleted-account cleanup by the e
   const definitive = reconcile.indexOf(
     "isInvalidSessionReadError(",
   );
+  const liveProof = reconcile.indexOf(
+    'rpc("oauth_current_auth_session_live")',
+  );
   const storageLock = reconcile.indexOf(
     "await startSupabaseUnlockedSessionWriter(",
   );
@@ -634,7 +638,11 @@ test("browser reconciliation fences refresh and deleted-account cleanup by the e
   assert.ok(getSession > before);
   assert.ok(getUser > getSession);
   assert.ok(definitive > getUser);
-  assert.ok(storageLock > definitive);
+  assert.ok(
+    liveProof > definitive,
+    "서버와 같은 DB 판정을 하지 않으면 서버가 거부한 세션을 되돌려보내 무한 반복된다",
+  );
+  assert.ok(storageLock > liveProof);
   assert.ok(rejectedCas > storageLock);
   assert.ok(rejectedClear > rejectedCas);
   assert.ok(committed > getUser);
@@ -884,4 +892,30 @@ test("access token exp reader classifies expiry without trusting shape drift", (
   ]) {
     assert.equal(readSupabaseAccessTokenExpiresAt(bad), null, bad.slice(0, 24));
   }
+});
+
+test("the reconcile page stops after repeated rounds instead of bouncing forever", () => {
+  let raw: string | null = null;
+  for (const at of [1_000_000, 1_001_000, 1_002_000]) {
+    raw = nextAuthReconcileRounds(raw, at);
+    assert.notEqual(raw, null);
+  }
+  assert.equal(nextAuthReconcileRounds(raw, 1_003_000), null);
+  assert.equal(
+    nextAuthReconcileRounds(raw, 1_061_500),
+    "1002000,1061500",
+  );
+  for (const broken of [null, "", "x", "NaN,", "9999999999999"]) {
+    assert.equal(nextAuthReconcileRounds(broken, 1_000_000), "1000000");
+  }
+
+  const page = readFileSync(
+    new URL(
+      "../../app/auth/reconcile/AuthReconcileClient.tsx",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.equal(page.match(/window\.location\.replace\(/gu)?.length, 1);
+  assert.equal(page.match(/ leave\(input\.next\);/gu)?.length, 2);
 });

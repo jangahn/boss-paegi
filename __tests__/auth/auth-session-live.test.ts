@@ -13,6 +13,14 @@ const migration = readFileSync(
   "utf8",
 );
 
+const liveHelperMigration = readFileSync(
+  new URL(
+    "../../supabase/migrations/0135_auth_session_live_after_receipt_prune.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
 test("current Auth session state accepts only exact boolean RPC evidence", async () => {
   assert.deepEqual(
     await readCurrentAuthSessionState(async () => ({
@@ -54,8 +62,8 @@ test("current Auth session state accepts only exact boolean RPC evidence", async
   );
 });
 
-test("private browser policies require a live JWT session row and reject tombstoned IDs", () => {
-  const helper = migration.match(
+test("private browser policies require a live JWT session row and reject IDs recreated after their tombstone", () => {
+  const helper = liveHelperMigration.match(
     /create or replace function\s+public\.oauth_current_auth_session_live\(\)[\s\S]*?\$\$([\s\S]*?)\$\$;/u,
   )?.[1];
   assert.ok(helper);
@@ -67,7 +75,7 @@ test("private browser policies require a live JWT session row and reject tombsto
   assert.match(helper, /auth_session\.user_id = v_user_id/u);
   assert.match(
     helper,
-    /oauth_auth_session_id_tombstones[\s\S]*tombstone\.session_id = v_session_id/u,
+    /oauth_auth_session_id_tombstones[\s\S]*tombstone\.session_id = auth_session\.id[\s\S]*tombstone\.tombstoned_at <= coalesce\(auth_session\.created_at, 'infinity'::timestamptz\)/u,
   );
 
   for (const policy of [

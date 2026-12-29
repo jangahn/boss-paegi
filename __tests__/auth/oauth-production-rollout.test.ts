@@ -966,6 +966,19 @@ test("catalog attestation binds every 0093 function body and security attribute 
       ),
     /oauth_catalog_stage_invalid/u,
   );
+  const sessionLiveSql = currentMigrationSource(
+    "0135_auth_session_live_after_receipt_prune",
+  );
+  const sessionLiveBody = sessionLiveSql.match(/as \$\$([\s\S]*?)\$\$;/u)?.[1];
+  assert.ok(sessionLiveBody);
+  const currentSchemaQuery = renderOAuthCatalogIntegrityQuery(
+    expandSql,
+    oauthCatalogDependencySources(),
+    "expand",
+    [{ name: "oauth_current_auth_session_live", sql: sessionLiveSql }],
+  );
+  assert.ok(currentSchemaQuery.includes(sha256(sessionLiveBody)));
+  assert.ok(!integrityQuery.includes(sha256(sessionLiveBody)));
   assert.match(
     integrityQuery,
     /pg_catalog\.sha256[\s\S]*pg_get_function_arguments[\s\S]*pg_get_function_result[\s\S]*p\.prosecdef = expected\.security_definer/u,

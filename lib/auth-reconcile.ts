@@ -14,6 +14,31 @@ export const AUTH_RECONCILE_PROBE_HEADER =
 export const AUTH_RECONCILE_PROBE_ACK_HEADER =
   "x-boss-paegi-auth-cookie-probe-match";
 
+export const AUTH_RECONCILE_ROUNDS_KEY =
+  "boss-paegi-auth-reconcile-rounds";
+const AUTH_RECONCILE_MAX_ROUNDS = 3;
+const AUTH_RECONCILE_ROUND_WINDOW_MS = 60_000;
+
+/**
+ * 복구 화면을 통과한 시각 기록에 이번 통과를 더한다. 1분 안에 한도만큼 통과하고도 또 왔으면 서버와 브라우저의
+ * 판정이 어긋난 것이라 null 을 돌려주고, 화면은 원래 주소로 넘기는 대신 실패를 보여 준다(무한 새로고침 방지).
+ */
+export function nextAuthReconcileRounds(
+  raw: string | null,
+  now: number,
+): string | null {
+  const recent = (raw ?? "")
+    .split(",")
+    .map(Number)
+    .filter(
+      (at) =>
+        at > now - AUTH_RECONCILE_ROUND_WINDOW_MS && at <= now,
+    );
+  return recent.length >= AUTH_RECONCILE_MAX_ROUNDS
+    ? null
+    : [...recent, now].join(",");
+}
+
 export type AuthReconcileReason =
   | "account_deleted"
   | "auth_session_check_required"
