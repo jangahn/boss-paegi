@@ -13,7 +13,7 @@ export const SERVER_ENV = {
   // 무접미사 = 실연동 환경, _TEST = 테스트 환경. 둘 다 미설정 시 웹훅 라우트 비활성.
   PORTONE_WEBHOOK_SECRET: process.env.PORTONE_WEBHOOK_SECRET ?? "",
   PORTONE_WEBHOOK_SECRET_TEST: process.env.PORTONE_WEBHOOK_SECRET_TEST ?? "",
-  // 대사 cron(cron-job.org → /api/ops/reconcile) 보호 시크릿. 미설정 시 reconcile 비활성(503).
+  // 운영 라우트(/api/ops/*) 보호 시크릿 — DB 스케줄러는 같은 값을 Vault ops_cron_secret 에 둔다. 미설정 시 reconcile 비활성(503).
   CRON_SECRET: process.env.CRON_SECRET ?? "",
   // 포트원 API base URL 오버라이드 — 컷오버 리허설의 loopback stub E2E 전용.
   // production은 exact https://api.portone.io 외 값을 시작 시 거부해 Authorization

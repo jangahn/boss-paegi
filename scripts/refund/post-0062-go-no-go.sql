@@ -1000,10 +1000,10 @@ select 'G-46' as gate, count(*)::int as violations, 'structural' as scope,
           where d.doc_type = req.doc_type and d.status = 'published'
             and d.effective_date <= (now() at time zone 'Asia/Seoul')::date );
 
--- G-47: cron heartbeat SLA(§29·§33) — reconcile 성공 <=15분·credit-expire 성공 <=26h. row 부재/미성공/초과 = 위반.
+-- G-47: cron heartbeat SLA(§29·§33) — ops-tick 성공 <=15분(0134 부터 할 일이 있을 때만 reconcile 을 부른다)·credit-expire 성공 <=26h. row 부재/미성공/초과 = 위반.
 select 'G-47' as gate, count(*)::int as violations, 'live' as scope,
        'cron heartbeat missing / stale beyond SLA' as detail
-  from (values ('reconcile', interval '15 minutes'), ('credit-expire', interval '26 hours')) sla(job, max_age)
+  from (values ('ops-tick', interval '15 minutes'), ('credit-expire', interval '26 hours')) sla(job, max_age)
   left join public.ops_cron_heartbeats h on h.job_name = sla.job
  where h.job_name is null
     or h.last_succeeded_at is null

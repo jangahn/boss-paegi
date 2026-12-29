@@ -45,7 +45,7 @@ export const runtime = "nodejs";
 export const maxDuration = 25;
 
 /**
- * 오래된 결제요청 대사 — cron-job.org 가 x-cron-secret 헤더로 주기 호출(머신, requireAdmin 아님).
+ * 오래된 결제요청 대사 — DB 스케줄러(0134 bp_ops_dispatch)가 할 일이 있을 때, cron-job.org 가 하루 1번 x-cron-secret 헤더로 호출(머신, requireAdmin 아님).
  * 결제 시도 후 2시간+ pending 을 포트원 단건 조회로 **실제 대사**한다(페이앱 시절 '탐지+경고만'에서 승격):
  *  - PAID + immutable evidence exact → 멱등 지급(mark_paid_and_grant — 웹훅과 동일 RPC, 중복 안전)
  *  - CANCELLED/PARTIAL_CANCELLED → 이벤트 영속 + 대사 RPC(handleObservedCancellation — 직접 종단 금지 §13)
@@ -102,9 +102,8 @@ export async function POST(req: NextRequest) {
     async () => {
       const admin = createAdminClient();
       await heartbeat(admin, "start", undefined, deadline.signal);
-      // 이웃 cron 침묵 감시(v1.02) — 잡 삭제·비활성은 스스로 알릴 수 없어 서로의 심박을 확인한다.
-      await alertIfOpsCronSilent(admin, "gen-recover", deadline.signal);
-      await alertIfOpsCronSilent(admin, "credit-expire", deadline.signal);
+      // DB 스케줄러(0134)가 서면 이 라우트를 부를 주체가 없어진다 — 하루 1번 외부 호출이 그 심박을 확인한다.
+      await alertIfOpsCronSilent(admin, "ops-tick", deadline.signal);
       if (opsMaintenanceDeadlineReached(deadline)) {
         return maintenanceTimeBudgetResponse();
       }

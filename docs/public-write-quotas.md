@@ -106,10 +106,8 @@ quota primary key는 `(endpoint, day_kst, actor_key)`이고 stale 조회 전용
 `(day_kst, endpoint, operation_key)` index를 쓰며 원본 IP/Auth/submission ID를
 저장하지 않는다. telemetry/analytics 승인 경로는 오래된 quota row를 최대 256개
 opportunistic prune한다. 트래픽이 0이어도 일일
-`/api/ops/telemetry-maintain`이 독립 privacy 첫 단계로 두 저장소를 합쳐
-80,000행 batch를 필수 1회, 잔여 backlog가 있으면 최대 2회까지 10초 부분예산
-안에서 drain한다. route 전체는 20초 soft deadline, Vercel은 25초
-`maxDuration`, 외부 scheduler request timeout은 90초다.
+`bp_ops_telemetry_maintain`(pg_cron, KST 00:05)이 독립 privacy 첫 단계로 두 저장소를 합쳐
+80,000행 batch를 필수 1회, 잔여 backlog가 있으면 최대 2회까지 drain한다.
 
 한 KST 날짜에 수학적으로 생길 수 있는 quota row의 최대치는 다음과 같다.
 
