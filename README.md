@@ -159,15 +159,14 @@ boss-paegi/
 | `PORTONE_API_BASE_URL` | **운영에서는 설정 금지**. 운영은 exact `https://api.portone.io`로 고정되며 다른 값이면 시작을 거부한다. `test`/`development`에서도 `http://localhost`·`127.0.0.1`·`[::1]`의 path/query/credential 없는 stub만 허용 |
 | `PORTONE_WEBHOOK_SECRET` / `PORTONE_WEBHOOK_SECRET_TEST` | 포트원 웹훅 서명 시크릿(Standard Webhooks, `whsec_~`) — 실연동/테스트 환경 각각 발급·**병존**(검증은 두 키 순차 시도). 둘 다 미설정 시 웹훅 비활성. **서버 전용** |
 | `NEXT_PUBLIC_PORTONE_STORE_ID` / `NEXT_PUBLIC_PORTONE_CHANNEL_KEY_{CARD,TOSSPAY,KAKAOPAY}[_TEST]` | 클라 결제창 호출용 공개 식별자(승인·취소 권한 없음 — 서버 시크릿과 구분). 채널키=콘솔 채널관리 발급. 무접미사=**실연동 채널**(일반 유저) · `_TEST`=**테스트 채널**(심사·테스트 계정 전용) — 두 세트 동시 운영, 계정 기반 스위칭(`payModeFor`). 미설정 수단/모드는 UI 숨김·체크아웃 차단 |
-| `CRON_SECRET` | ops 라우트(`/api/ops/reconcile`·`gen-recover`·`content-maintain`) 보호 시크릿. DB 스케줄러(Vault `ops_cron_secret` 에 같은 값)와 cron-job.org 가 `x-cron-secret` 헤더로 전달. 미설정 시 비활성(503). **서버 전용** |
+| `CRON_SECRET` | ops 라우트(`/api/ops/reconcile`·`gen-recover`·`content-maintain`) 보호 시크릿. DB 스케줄러(Vault `ops_cron_secret` 에 같은 값)가 `x-cron-secret` 헤더로 전달. 미설정 시 비활성(503). **서버 전용** |
 | `NEXT_PUBLIC_SENTRY_DSN` | Sentry DSN. 미설정 시 Sentry 전부 no-op (앱 정상) |
 | `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | 빌드 시 소스맵 업로드용 (선택) |
 
 ops route 3개는 한 호출 전체에 공통 20초 monotonic deadline과 25초 platform
 hard ceiling을 쓴다. queue/backoff/operator 후속이 남으면 `200`이 아니라
 `429 + Retry-After: 60 + Cache-Control: no-store`, 권위 의존성 오류는 `503`이다.
-cron-job.org가 `207`을 성공으로 취급하므로 ops route는 `207`을 사용하지 않는다.
-외부 scheduler request timeout은 90초로 두고 non-2xx failure alert를 활성화한다.
+부분 성공을 뜻하는 `207`은 사용하지 않는다.
 
 ### 운영 작업 스케줄 (DB 안, v1.69)
 
@@ -179,11 +178,11 @@ cron-job.org가 `207`을 성공으로 취급하므로 ops route는 `207`을 사�
 | `bp_ops_integrity_scan` · `bp_ops_content_prune` | DB 안에서 끝난다 | 매시 00분 · 30분 |
 | `bp_ops_telemetry_maintain` · `bp_ops_analytics_maintain` · `bp_ops_funnel_maintain` | DB 안에서 끝난다. 어제 집계를 확정하는 작업이라 자정 직후여야 한다 | 00:05 · 00:10 · 00:15 |
 | `bp_ops_privacy_maintain` · `bp_ops_credit_expire` | DB 안에서 끝난다 | 03:40 · 04:10 |
-| `reconcile` · `gen-recover` · `content-maintain` 라우트 | cron-job.org 가 조건 없이 부른다(판정에서 빠진 일과 DB 스케줄러 멈춤 확인) | 하루 1번 |
+| `bp_ops_sweep` | `reconcile` · `gen-recover` · `content-maintain` 라우트를 조건 없이 부른다(판정에서 빠진 일 처리) | 04:30 |
 
 - **판정**: `bp_ops_due_items()` 가 라우트별 할 일을 돌려준다. 조건은 라우트의 첫 조회와 같거나 넓어야 하며, 시간 상수는 `__tests__/ops/db-scheduler.test.ts` 가 앱과 대조한다. 라우트의 대상 조건을 바꾸면 이 함수도 같이 바꾼다.
 - **간격**: 같은 일이 그대로 남으면 5 → 10 → 20 → 40 → 60분으로 늘리고, 새 일이나 단계가 바뀐 일은 바로 부른다. 진행 중 생성(30분)과 환불(3시간)처럼 정해진 시간 안에 이어 가야 하는 일은 5분마다 부른다.
-- **설정(Vault)**: `ops_app_origin`(앱 주소), `ops_cron_secret`(`CRON_SECRET` 과 같은 값), `ops_sentry_checkin_url`(Sentry 크론 감시 주소, 선택). 설정이 없는 DB(로컬 · CI)에서는 스케줄이 돌아도 아무 일도 하지 않는다. `CRON_SECRET` 을 바꾸면 Vault 값과 cron-job.org 헤더도 같이 바꾼다.
+- **설정(Vault)**: `ops_app_origin`(앱 주소), `ops_cron_secret`(`CRON_SECRET` 과 같은 값), `ops_sentry_checkin_url`(Sentry 크론 감시 주소, 선택). 설정이 없는 DB(로컬 · CI)에서는 스케줄이 돌아도 아무 일도 하지 않는다. `CRON_SECRET` 을 바꾸면 Vault 값도 같이 바꾼다.
 - **상태 보기**: `ops_cron_heartbeats`(작업별 마지막 성공 · 실패 · 결과), `ops_route_dispatches`(부른 라우트와 응답), `cron.job_run_details`(7일 보관).
 
 회귀 테스트는 `app/api/ops/**/route.ts`를 파일시스템에서 동적으로 찾아 공통 인증,
@@ -961,7 +960,8 @@ v1.69 (2026-12-29, 운영 크론을 DB 안으로 — Vercel Hobby Fluid Active C
 - **배경(실측)**: cron-job.org 가 하루 629번 함수를 켜 할 일이 있는지 물었는데, 30일 동안 `gen-recover` 는 8,275번 중 2번, `content-maintain` 과 `integrity-scan` 은 688번 중 0번만 할 일이 있었다. 크론이 30일 CPU 4.0시간 중 1.3시간을 썼고, 402 가 이어지자 cron-job.org 가 작업을 스스로 꺼 사이트가 풀려도 돌아오지 않게 됐다.
 - **DB 만 쓰는 작업 6종은 pg_cron 이 직접 실행**: 텔레메트리 · 유입 · 퍼널 롤업, 무결성 검사, 개인정보 보존, 생성권 만료. 라우트와 전용 파서를 지웠다. 단계마다 커밋하고, 실패 · 잔여 · 예상 밖 응답은 실패 심박으로 남긴다. `content-maintain` 의 DB 단계도 매시 DB 가 먼저 돈다.
 - **외부 서비스를 쓰는 3종은 할 일이 있을 때만**: DB 가 5분마다 할 일을 판정해 `reconcile` · `gen-recover` · `content-maintain` 을 부른다. 같은 일이 남으면 간격을 최대 1시간까지 늘린다. 라우트 동작은 그대로이고, 얼굴 임시 파일과 정리 작업은 매시에서 5분 안 처리로 빨라진다.
-- **감시**: DB 가 5분마다 Sentry 크론 감시에 상태를 보낸다(신호가 끊기면 Sentry 가 알린다). 라우트끼리 하던 침묵 감시(v1.02)는 DB 스케줄러 심박 하나로 바꿨고, 하루 1번 외부 호출이 그 심박을 확인한다.
+- **cron-job.org 를 쓰지 않는다**: 연속 실패로 작업이 스스로 꺼지는 일이 사라진다. 판정에서 빠진 일이 있어도 하루 안에 처리되도록 세 라우트를 하루 1번 조건 없이 부른다.
+- **감시**: DB 가 5분마다 Sentry 크론 감시에 상태를 보낸다(신호가 끊기면 Sentry 가 알린다). 라우트끼리 하던 침묵 감시(v1.02)는 5분 판정 심박 하나로 바꿨다.
 - **검증(로컬 Supabase)**: 멈춘 생성 환불, 미결 주문, 남은 얼굴 임시 파일에서 호출과 처리 확인, 할 일이 없으면 호출 0번, 간격 5 → 10 → 20 → 40 → 60분, 닿지 못한 호출 3번이면 실패 신호. pgTAP `ops_db_scheduler` · `ops_db_maintenance`, 빈 DB 에 전체 마이그레이션을 적용한 뒤 pgTAP 전량 통과.
 
 v1.68 (2026-12-29, 비회원 화면이 함수를 켜지 않게 — Vercel Hobby Fluid Active CPU 정지(12/28) 구조 개선 1/2; 마이그레이션 없음):
@@ -1476,7 +1476,7 @@ v0.78 (2026-07-29, 긴급 Storage·공급망 보안 하드닝; **Migration 0071*
 
 **⚠️ Migration 0065 적용 필요** (`supabase/migrations/0065_create_pending_order_config_source.sql`): `create_pending_order` 가격 allowlist 를 하드코딩 → `growth_levers` config 단일정본으로 전환(가격 드리프트로 결제 전량 실패한 핫픽스). 데이터 무변경(create or replace + EXECUTE 재확정), **앱 코드 변경 없음**(checkout 이 이미 config 가격 전달). 프로덕션 적용 완료(2026-07-25).
 
-**Migration 0134 (운영 작업 스케줄러)** (`supabase/migrations/0134_ops_db_scheduler.sql`): `pg_cron` · `pg_net` 확장, `ops_route_dispatches` 테이블, `ops_cron_heartbeats` 작업 목록 확장, `bp_ops_*` 함수와 프로시저, 스케줄 9개. additive — 코드 배포와 순서가 무관하고, Vault 설정을 넣기 전에는 아무 일도 하지 않는다. 적용 뒤 Vault 에 `ops_app_origin` · `ops_cron_secret` · `ops_sentry_checkin_url` 을 넣고 cron-job.org 는 남은 라우트 3종만 하루 1번으로 바꾼다. 되돌리기 = `cron.unschedule` 로 스케줄을 끄고 cron-job.org 주기를 되돌린다.
+**Migration 0134 (운영 작업 스케줄러)** (`supabase/migrations/0134_ops_db_scheduler.sql`): `pg_cron` · `pg_net` 확장, `ops_route_dispatches` 테이블, `ops_cron_heartbeats` 작업 목록 확장, `bp_ops_*` 함수와 프로시저, 스케줄 10개. additive — 코드 배포와 순서가 무관하고, Vault 설정을 넣기 전에는 아무 일도 하지 않는다. 적용 뒤 Vault 에 `ops_app_origin` · `ops_cron_secret` · `ops_sentry_checkin_url` 을 넣고 cron-job.org 작업을 전부 끈다. 되돌리기 = `cron.unschedule` 로 스케줄을 끄고, 이전 배포로 돌린 뒤 cron-job.org 작업을 다시 켠다.
 
 **⚠️ Migration 0061 적용 필요** (`supabase/migrations/0061_business_info_domain.sql`): business_info 도메인 — `app_settings` key CHECK + `admin_update_app_setting` RPC allowlist 확장(0045 패턴) + **기존 site_content 발행값의 businessInfo 를 새 key 로 seed**(`{"info": …}` 형태, `on conflict do nothing`). ⚠️ **코드 배포와 동시 적용 필수**(0058 선례): seed 없이 새 코드가 배포되면 푸터가 코드기본값(미설정=비노출)으로 떨어져 PG 심사 요건 노출이 끊긴다. 적용 후 확인: 콘솔 '사업자 정보' 탭에 기존 값 표시 + 푸터 정상 노출.
 

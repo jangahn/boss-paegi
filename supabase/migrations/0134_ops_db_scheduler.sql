@@ -6,7 +6,9 @@
 --  · 외부 서비스를 부르는 3종(gen-recover · reconcile · content-maintain)은 5분마다 할 일을 SQL 로 확인하고,
 --    있을 때만 pg_net 으로 라우트를 부른다. 라우트 코드는 그대로다.
 --  · 같은 일이 그대로 남으면 부르는 간격을 2배씩(최대 1시간) 늘려, 풀리지 않는 일 하나가 함수를 계속 켜지 못하게 한다.
---  · 조건에 빠진 일이 있어도 하루 안에 처리되도록 cron-job.org 가 3종을 하루 1번씩 조건 없이 부른다(DB 밖의 독립 확인).
+--  · 조건에 빠진 일이 있어도 하루 안에 처리되도록 3종을 하루 1번씩 조건 없이 부른다.
+--  · cron-job.org 는 쓰지 않는다 — 연속 실패로 작업이 스스로 꺼지면 사이트가 돌아와도 크론이 돌아오지 않는다(2026-08-20, 12-28).
+--    DB 스케줄러가 서면 5분마다 보내던 Sentry 크론 감시 신호가 끊겨 드러난다.
 -- 설정은 Vault 에 둔다: ops_app_origin(앱 주소), ops_cron_secret(CRON_SECRET), ops_sentry_checkin_url(선택).
 -- 설정이 없는 DB(로컬 · CI)에서는 스케줄이 돌아도 아무 일도 하지 않는다.
 
@@ -239,6 +241,21 @@ alter table public.ops_route_dispatches enable row level security;
 revoke all on table public.ops_route_dispatches from public, anon, authenticated, service_role;
 grant select on table public.ops_route_dispatches to service_role;
 
+create or replace function public.bp_ops_call_route(p_route text)
+returns bigint
+language sql
+security definer
+set search_path = ''
+as $$
+  select net.http_post(
+    url := public.bp_ops_setting('ops_app_origin') || '/api/ops/' || p_route,
+    body := '{}'::jsonb,
+    headers := pg_catalog.jsonb_build_object('content-type', 'application/json', 'x-cron-secret', public.bp_ops_setting('ops_cron_secret')),
+    timeout_milliseconds := 30000
+  )
+$$;
+revoke all on function public.bp_ops_call_route(text) from public, anon, authenticated, service_role;
+
 /* 할 일이 있는 라우트만 부르고 부른 이름을 돌려준다. */
 create or replace function public.bp_ops_dispatch()
 returns text[]
@@ -247,8 +264,6 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_origin text := public.bp_ops_setting('ops_app_origin');
-  v_secret text := public.bp_ops_setting('ops_cron_secret');
   v_now timestamptz := pg_catalog.clock_timestamp();
   v_due record;
   v_state public.ops_route_dispatches%rowtype;
@@ -256,7 +271,7 @@ declare
   v_request_id bigint;
   v_called text[] := '{}';
 begin
-  if v_origin is null or v_secret is null then return v_called; end if;
+  if public.bp_ops_setting('ops_app_origin') is null or public.bp_ops_setting('ops_cron_secret') is null then return v_called; end if;
 
   -- 지난 호출의 응답: 라우트가 스스로 판단해 답한 200 · 429 · 503 만 닿은 것으로 본다(인증 실패 · 정지 · 시간 초과는 닿지 못함).
   update public.ops_route_dispatches d
@@ -291,12 +306,7 @@ begin
       v_repeat := v_state.repeat_count + 1;
     end if;
 
-    v_request_id := net.http_post(
-      url := v_origin || '/api/ops/' || v_due.route,
-      body := '{}'::jsonb,
-      headers := pg_catalog.jsonb_build_object('content-type', 'application/json', 'x-cron-secret', v_secret),
-      timeout_milliseconds := 30000
-    );
+    v_request_id := public.bp_ops_call_route(v_due.route);
     insert into public.ops_route_dispatches (route, signature, repeat_count, last_called_at, last_request_id)
     values (v_due.route, v_due.signature, v_repeat, v_now, v_request_id)
     on conflict (route) do update set
@@ -311,6 +321,22 @@ begin
 end;
 $$;
 revoke all on function public.bp_ops_dispatch() from public, anon, authenticated, service_role;
+
+/* 하루 1번: 세 라우트를 조건 없이 부른다 — 판정에서 빠진 일을 처리하고, 라우트가 남은 건수를 스스로 확인해 알린다. */
+create or replace function public.bp_ops_sweep()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if public.bp_ops_setting('ops_app_origin') is null or public.bp_ops_setting('ops_cron_secret') is null then return 0; end if;
+  perform public.bp_ops_call_route(r.route)
+     from (values ('gen-recover'), ('reconcile'), ('content-maintain')) as r(route);
+  return 3;
+end;
+$$;
+revoke all on function public.bp_ops_sweep() from public, anon, authenticated, service_role;
 
 -- ── 감시 ──────────────────────────────────────────────────────────────────────────────────────────
 /* 마지막 실행이 실패했거나, 제때 성공하지 못했거나, 부른 라우트에 연달아 닿지 못한 작업 이름. */
@@ -341,7 +367,7 @@ as $$
           or (h.last_succeeded_at is null
               and tick.run_count > extract(epoch from e.max_age) / 300)
       union all
-      -- 하루 1번 조건 없이 부르는 외부 호출이 끊긴 경우
+      -- 하루 1번 조건 없이 부르는 호출이 라우트에 닿지 못한 경우
       select h.job_name
         from public.ops_cron_heartbeats h
        where h.job_name in ('gen-recover', 'reconcile')
@@ -632,7 +658,7 @@ revoke all on procedure
   public.bp_ops_content_prune()
 from public, anon, authenticated, service_role;
 
--- ── 스케줄(UTC) — 하루 1번 작업의 KST 시각은 cron-job.org 때와 같다 ─────────────────────────────────
+-- ── 스케줄(UTC) — 정리 작업의 KST 시각은 cron-job.org 때와 같다 ─────────────────────────────────────
 select cron.schedule('bp-ops-tick', '*/5 * * * *', 'select public.bp_ops_tick()');
 select cron.schedule('bp-integrity-scan', '0 * * * *', 'call public.bp_ops_integrity_scan()');
 select cron.schedule('bp-content-prune', '30 * * * *', 'call public.bp_ops_content_prune()');
@@ -641,6 +667,7 @@ select cron.schedule('bp-analytics-maintain', '10 15 * * *', 'call public.bp_ops
 select cron.schedule('bp-funnel-maintain', '15 15 * * *', 'call public.bp_ops_funnel_maintain()');        -- KST 00:15
 select cron.schedule('bp-privacy-maintain', '40 18 * * *', 'call public.bp_ops_privacy_maintain()');      -- KST 03:40
 select cron.schedule('bp-credit-expire', '10 19 * * *', 'call public.bp_ops_credit_expire()');            -- KST 04:10
+select cron.schedule('bp-ops-sweep', '30 19 * * *', 'select public.bp_ops_sweep()');                      -- KST 04:30
 select cron.schedule(
   'bp-cron-history-prune', '20 19 * * *',                                                                -- KST 04:20
   $cron$delete from cron.job_run_details where end_time < now() - interval '7 days'$cron$

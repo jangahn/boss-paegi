@@ -68,6 +68,6 @@
 
 ## 4. cron
 
-- `reconcile`(할 일이 있을 때 5분 안, 없으면 하루 1번): 지급 대사 + open attempt sweep(GET 폴링·3h 컷오프) + heartbeat.
+- `reconcile`(할 일이 있을 때 5분 안, 없으면 하루 1번 — 둘 다 DB 스케줄러): 지급 대사 + open attempt sweep(GET 폴링·3h 컷오프) + heartbeat.
 - `credit-expire`(일 1회, DB 안 `bp_ops_credit_expire`): 자연 만료 로트 회수 + heartbeat. SLA 성공 ≤26h.
 - 심박: `ops_cron_heartbeats`(G-47) — DB 스케줄러 `ops-tick` 의 `last_succeeded_at` 이 15분을 넘으면 `cron.job_run_details` 와 `cron.job` 을, 라우트가 닿지 않으면 `ops_route_dispatches` 와 Vault 설정을 확인.

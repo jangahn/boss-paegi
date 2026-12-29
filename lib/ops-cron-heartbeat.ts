@@ -11,9 +11,9 @@ export type OpsWatchedJob = "ops-tick";
 export type OpsCronHeartbeatPhase = "start" | "success" | "failure";
 
 /**
- * 침묵 임계 — 실행 주기(5분)의 여유 배수. last_started_at 이 이보다 오래 멈추면 DB 스케줄러가 선 것으로 보고
- * 라우트가 error 로 승격한다. 라우트는 cron-job.org 가 하루 1번 조건 없이 부르므로 DB 스케줄러가 서도 하루 안에 드러나고,
- * 그보다 빠른 감지는 bp_ops_tick 이 5분마다 보내는 Sentry 크론 감시 신호가 맡는다(신호가 끊기면 Sentry 가 알린다).
+ * 침묵 임계 — 실행 주기(5분)의 여유 배수. last_started_at 이 이보다 오래 멈추면 5분 판정이 선 것으로 보고
+ * 하루 1번 불린 라우트가 error 로 승격한다. DB 스케줄러 전체가 서는 경우는 bp_ops_tick 이 5분마다 보내는
+ * Sentry 크론 감시 신호가 끊겨 Sentry 가 알린다.
  */
 export const OPS_CRON_STALE_THRESHOLD_MS: Record<OpsWatchedJob, number> = {
   "ops-tick": 20 * 60 * 1000,

@@ -10,8 +10,8 @@ const { OPS_CRON_STALE_THRESHOLD_MS } = await import(
 );
 
 /**
- * DB 스케줄러 침묵 감시 계약(v1.02 상호 감시 → v1.69 단일 감시) — 라우트를 부르는 주체가 DB 의 bp_ops_tick 하나이므로,
- * cron-job.org 가 하루 1번 조건 없이 부르는 두 라우트가 그 심박(last_started_at) 정지를 error 로 승격한다.
+ * 5분 판정 침묵 감시 계약(v1.02 상호 감시 → v1.69 단일 감시) — 할 일을 판정하는 것이 DB 의 bp_ops_tick 하나이므로,
+ * 하루 1번 조건 없이 불리는 두 라우트가 그 심박(last_started_at) 정지를 error 로 승격한다.
  */
 
 test("silence threshold leaves headroom above the five-minute tick", () => {

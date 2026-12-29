@@ -64,6 +64,8 @@ test("DB 가 부르는 라우트는 남아 있는 ops 라우트 전부와 같다
   const dispatch = latestDefinition("bp_ops_dispatch");
   const called = [...dispatch.matchAll(/\('([a-z-]+)'\)/g)].map((match) => match[1]).sort();
   assert.deepEqual(called, discoverOpsRouteNames());
+  const swept = [...latestDefinition("bp_ops_sweep").matchAll(/\('([a-z-]+)'\)/g)].map((match) => match[1]).sort();
+  assert.deepEqual(swept, discoverOpsRouteNames());
 });
 
 test("하루치 쓰기 한도 행은 정리 1회 상한 안에 들어온다", () => {

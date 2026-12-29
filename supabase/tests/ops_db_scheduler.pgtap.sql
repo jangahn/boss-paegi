@@ -7,7 +7,7 @@
 -- Run only on a disposable database after applying every migration in order.
 
 begin;
-select plan(39);
+select plan(42);
 
 -- ⑥ 권한
 select is(
@@ -22,13 +22,14 @@ select ok(not has_table_privilege('anon', 'public.ops_route_dispatches', 'SELECT
           and not has_table_privilege('authenticated', 'public.ops_route_dispatches', 'SELECT')
           and not has_table_privilege('service_role', 'public.ops_route_dispatches', 'INSERT'),
           '호출 상태는 service_role 조회만 된다');
-select is((select count(*)::int from cron.job where jobname like 'bp-%' and active), 9, '스케줄 9개가 등록돼 있다');
+select is((select count(*)::int from cron.job where jobname like 'bp-%' and active), 10, '스케줄 10개가 등록돼 있다');
 select throws_ok($$select public.ops_cron_heartbeat('unknown-job', 'start')$$, 'P0001', 'invalid_job', '모르는 작업의 심박은 거절한다');
 
 -- ① 설정 없음
 delete from vault.secrets where name in ('ops_app_origin', 'ops_cron_secret', 'ops_sentry_checkin_url');
 select is(public.bp_ops_tick(), '{"enabled": false}'::jsonb, '설정이 없으면 판정하지 않는다');
 select is(public.bp_ops_dispatch(), '{}'::text[], '설정이 없으면 부르지 않는다');
+select is(public.bp_ops_sweep(), 0, '설정이 없으면 하루 1번 호출도 하지 않는다');
 
 create temporary table fx (owner_id uuid not null default gen_random_uuid(), lot_id uuid);
 insert into fx default values;
@@ -110,6 +111,11 @@ select results_eq(
   $$values ('http://127.0.0.1:9/api/ops/content-maintain', 'POST', 'test-secret'), ('http://127.0.0.1:9/api/ops/reconcile', 'POST', 'test-secret')$$,
   '운영 라우트 주소와 비밀값으로 부른다');
 select is(public.bp_ops_dispatch(), '{}'::text[], '방금 부른 같은 일은 다시 부르지 않는다');
+create temporary table q1 as select coalesce(max(id), 0) as id from net.http_request_queue;
+select is(public.bp_ops_sweep(), 3, '하루 1번은 할 일과 무관하게 부른다');
+select is(
+  (select string_agg(split_part(url, '/api/ops/', 2), ',' order by url) from net.http_request_queue where id > (select id from q1)),
+  'content-maintain,gen-recover,reconcile', '하루 1번 호출은 세 라우트 전부다');
 
 -- ④ 간격
 create function pg_temp.after(p_minutes int) returns text language plpgsql as $$

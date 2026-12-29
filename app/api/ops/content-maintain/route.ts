@@ -62,7 +62,7 @@ function maintenanceTimeBudgetResponse() {
 }
 
 /**
- * 콘텐츠 유지보수 cron — DB 스케줄러(0134 bp_ops_dispatch)가 할 일이 있을 때, cron-job.org 가 하루 1번 x-cron-secret 헤더로 호출(머신, requireAdmin 아님).
+ * 콘텐츠 유지보수 cron — DB 스케줄러(0134)가 할 일이 있을 때와 하루 1번 x-cron-secret 헤더로 호출(머신, requireAdmin 아님).
  * DB 만 쓰는 단계(만료 처리와 정리 작업 등록)는 bp_ops_content_prune 이 매시 실행하고, 이 라우트는 같은 단계를 다시 확인한 뒤 외부 정리를 맡는다.
  * ① 재활성 Auth↔DB durable convergence(10초 단조시계 예산)
  * ② 만료 하이라이트(highlight_expires_at 경과) clip 물리삭제 + highlight_deleted_at set
