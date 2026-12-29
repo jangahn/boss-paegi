@@ -137,15 +137,9 @@ const EXPECTED_APIS = [
   "/api/generations",
   "/api/highlight",
   "/api/leaderboard",
-  "/api/ops/analytics-maintain",
   "/api/ops/content-maintain",
-  "/api/ops/credit-expire",
-  "/api/ops/funnel-maintain",
   "/api/ops/gen-recover",
-  "/api/ops/integrity-scan",
-  "/api/ops/privacy-maintain",
   "/api/ops/reconcile",
-  "/api/ops/telemetry-maintain",
   "/api/pay/checkout",
   "/api/pay/order-status",
   "/api/pay/webhook",
@@ -238,7 +232,7 @@ test("every page and API route is enrolled in the exact app surface manifest", (
     .sort();
 
   assert.equal(pages.length, 60, "page count changed; update the exact manifest");
-  assert.equal(apis.length, 70, "API count changed; update the exact manifest");
+  assert.equal(apis.length, 64, "API count changed; update the exact manifest");
   assert.equal(
     nonApiRouteHandlers.length,
     3,
@@ -259,7 +253,7 @@ test("every page and API route is enrolled in the exact app surface manifest", (
   );
   assert.equal(
     apis.filter((route) => route.startsWith("/api/ops/")).length,
-    9,
+    3,
     "ops route count changed; update cron contracts and scheduler inventory",
   );
 });

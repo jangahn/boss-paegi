@@ -28,25 +28,15 @@ TEST/LIVE·채널·표시 snapshot hash·정확한 문구/버전·DB 확인시�
 파기하는 같은 capability transaction의 cascade에서만 함께 삭제된다. 일반
 service role DML로 수정·삭제할 수 없다.
 
-`POST /api/ops/privacy-maintain`을 다른 ops cron과 동일한
-`x-cron-secret`으로 매일 호출한다. 이 route는 현재 8개 ops route의 동적
-filesystem inventory에 포함되며 20초 monotonic soft deadline,
-`maxDuration=25`, scheduler request timeout 90초를 적용한다. 응답의 남은
-ready/blocked/failure queue는 `429`, 시스템 오류는 `503`이고 모든 429/5xx는
-`Retry-After: 60`과 `Cache-Control: no-store`를 반환하므로 scheduler가
-false-green으로 기록하지 않는다.
+DB 의 pg_cron 이 매일 KST 03:40 에 `bp_ops_privacy_maintain`(0134)을 실행한다.
+100건씩 밀린 만큼 이어서 처리하고, 끝난 뒤에도 ready/blocked/failure 가 남으면
+`backlog`, 처리 오류는 `failed` 로 `ops_cron_heartbeats` 에 실패를 남긴다. 결과
+집계는 같은 행의 `last_result` 에 있다.
 
-2026-07-30 운영 read-only inventory에서 나머지 7개 ops 잡은 등록·활성 상태였지만
-`privacy-maintain`은 아직 미등록이었다. 따라서 관련 migration과 같은 release
-앱을 배포한 뒤 cron-job.org에 POST 방식으로 이 잡만 추가하고 아래 SLA를 실제
-실행 이력으로 확인해야 한다.
-
-운영 합격 SLA는 cron-job 실행 이력에서 연속 두 성공 사이 간격이 26시간 이내이고,
-매 26시간 창에 최소 한 번의 HTTP 200이 있는 것이다. 429/5xx 또는 timeout은 성공
-증거가 아니며 60분 이내 재시도한 뒤 200이 될 때까지 반복한다. 마지막 200이
-26시간을 넘으면 즉시 운영 경보를 발화하고 ready/blocked/failure queue와
-실패 코드를 확인한다. route 자체의 호출 성공만으로 파기 대상이 없다고 추정하지
-않으며, 200 본문이 queue drain 완료를 함께 증명해야 한다.
+운영 합격 SLA는 `privacy-maintain` 심박의 연속 두 성공 사이 간격이 26시간 이내인
+것이다. 마지막 실행이 실패했거나 마지막 성공이 26시간을 넘으면 `bp_ops_tick` 이
+Sentry 크론 감시에 실패를 보내므로, ready/blocked/failure queue와 실패 코드를
+확인한다. 성공 심박은 queue drain 완료를 함께 증명한다.
 
 ## 표시·광고 증거 6개월
 
@@ -57,11 +47,9 @@ false-green으로 기록하지 않는다.
 정확히 마지막 표시 후 6개월인 행은 유지하며 6개월을 초과한 행만
 `prune_commerce_display_evidence(100)`이 한 번에 최대 100건 삭제한다.
 
-이 prune은 위와 같은 `privacy-maintain`의 공통 20초 deadline 안에서 결제·분쟁
-보존 작업과 함께 실행된다. 제한 100건을 모두 채워 뒤 행이 있을 수 있거나 RPC가
-`has_more=true`를 반환하면 route는 `429`로 다음 drain을 요구한다. RPC 오류·손상
-응답은 `503`이고, 해당 단계가 비었음을 권위 있게 확인한 실행만 최종 `200`에
-도달할 수 있다.
+이 prune은 위와 같은 `bp_ops_privacy_maintain` 안에서 결제·분쟁 보존 작업과 함께
+실행된다. `has_more=true` 인 동안 이어서 처리하고, 상한까지 돌아도 남거나 응답이
+손상되면 실패 심박을 남긴다. 해당 단계가 비었음을 확인한 실행만 성공으로 끝난다.
 
 ## 생성 공급자 연령·flow-down 증거 — 폐지(2026-08-21)
 
@@ -92,7 +80,7 @@ worker는 결제와 합쳐 한 실행 최대 100건만 시도하며 다음을 �
   `moderation_version`을 올리지 않는다.
 
 오류 원문은 저장하지 않고 subject UUID·SQLSTATE·재시도 시각만 실패 큐에 둔다.
-ready/blocked/failure가 남으면 cron 응답은 `429`, 처리 오류는 `503`이다.
+ready/blocked/failure가 남으면 실패 심박은 `backlog`, 처리 오류는 `failed`다.
 
 ### 외부 이메일 민원 수동 보존 runbook
 

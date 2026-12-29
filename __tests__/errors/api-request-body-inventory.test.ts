@@ -48,11 +48,11 @@ function routeFiles(directory: string): string[] {
 
 test("every API route consumes request bodies through an explicit bounded reader", () => {
   const files = routeFiles(apiRoot);
-  assert.equal(files.length, 70, "the complete API route inventory changed");
+  assert.equal(files.length, 64, "the complete API route inventory changed");
   for (const addedWebhook of [
     "/fal/face-webhook/route.ts",
     "/fal/pick-webhook/route.ts",
-    "/ops/privacy-maintain/route.ts",
+    "/ops/content-maintain/route.ts",
   ]) {
     assert.ok(
       files.some((file) => file.endsWith(addedWebhook)),

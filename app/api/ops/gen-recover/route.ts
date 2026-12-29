@@ -52,7 +52,7 @@ async function heartbeat(
 }
 
 /**
- * 캐릭터 생성 **서버측 회수 스윕** — cron-job.org 가 x-cron-secret 헤더로 수분 주기 호출(머신).
+ * 캐릭터 생성 **서버측 회수 스윕** — DB 스케줄러(0134)가 할 일이 있을 때 5분 안에, 없으면 하루 1번 x-cron-secret 헤더로 호출(머신).
  *
  * 비동기 생성은 클라 폴링(`/api/generations`)이 fal 결과를 회수하는데, **탭 닫힘·앱 백그라운드로
  * 폴링이 멈추면** fal 은 완료돼도 우리가 못 채워 좀비가 된다(+ result 만료 시 영구 손실). 이 cron 이
@@ -83,8 +83,8 @@ export async function POST(req: NextRequest) {
     async () => {
       const admin = createAdminClient();
       await heartbeat(admin, "start", undefined, deadline.signal);
-      // 이웃 cron 침묵 감시(v1.02) — 잡 삭제·비활성은 스스로 알릴 수 없어 서로의 심박을 확인한다.
-      await alertIfOpsCronSilent(admin, "reconcile", deadline.signal);
+      // 5분 판정(ops-tick)만 멈추면 할 일이 하루 1번 호출까지 밀린다 — 그 심박을 여기서 확인한다.
+      await alertIfOpsCronSilent(admin, "ops-tick", deadline.signal);
       if (opsMaintenanceDeadlineReached(deadline)) {
         return maintenanceTimeBudgetResponse();
       }

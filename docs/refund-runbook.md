@@ -15,7 +15,7 @@
 
 ### outstanding (POST 응답 유실·타임아웃)
 - 의미: 부분취소 POST 가 PG 에 도달했는지 불명. attempt 는 `pg_requested` 유지.
-- 자동: reconcile cron(5분)이 **최초 POST 후 3h 내엔 동일 Idempotency-Key·동일 body 재시도만** 하고,
+- 자동: reconcile(진행 중 환불이 있는 동안 DB 스케줄러가 5분마다 부름)이 **최초 POST 후 3h 내엔 동일 Idempotency-Key·동일 body 재시도만** 하고,
   3h 경과 시 신규 POST 없이 GET 증빙 폴링 → 증빙 없으면 `manual_review` 전환.
 - 운영자: 3h 내엔 개입 불요. Sentry `pay.refund_attempt_outstanding` 지속 시 PG 콘솔에서 해당
   paymentId 취소 내역 확인.
@@ -68,6 +68,6 @@
 
 ## 4. cron
 
-- `reconcile`(5분): 지급 대사 + open attempt sweep(GET 폴링·3h 컷오프) + heartbeat. SLA 성공 ≤15분.
-- `credit-expire`(일 1회): 자연 만료 로트 회수 + heartbeat. SLA 성공 ≤26h.
-- 심박: `ops_cron_heartbeats`(G-47) — `last_succeeded_at` 이 SLA 를 넘으면 cron-job.org 설정·시크릿 확인.
+- `reconcile`(할 일이 있을 때 5분 안, 없으면 하루 1번 — 둘 다 DB 스케줄러): 지급 대사 + open attempt sweep(GET 폴링·3h 컷오프) + heartbeat.
+- `credit-expire`(일 1회, DB 안 `bp_ops_credit_expire`): 자연 만료 로트 회수 + heartbeat. SLA 성공 ≤26h.
+- 심박: `ops_cron_heartbeats`(G-47) — DB 스케줄러 `ops-tick` 의 `last_succeeded_at` 이 15분을 넘으면 `cron.job_run_details` 와 `cron.job` 을, 라우트가 닿지 않으면 `ops_route_dispatches` 와 Vault 설정을 확인.
