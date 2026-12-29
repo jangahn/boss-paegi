@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ModalShell } from "@/components/ModalShell";
 import { EVENT_TYPE_LABEL } from "@/lib/events/types";
 import { useActiveEvents } from "./useActiveEvents";

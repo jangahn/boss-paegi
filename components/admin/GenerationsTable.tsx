@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { FadeImg } from "@/components/FadeImg";
 import { shortId, fmtKst } from "@/lib/admin-format";
 import type { AdminGeneration, AdminGenStatus } from "@/lib/admin-generations";

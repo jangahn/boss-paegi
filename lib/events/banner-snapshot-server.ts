@@ -11,15 +11,15 @@ import { EMPTY_EVENT_BANNER_SNAPSHOT, isBannerSnapshotStale, type EventBannerSna
 /** 이벤트 공개 캐시 태그 — 어드민 발행 · 수정 · 삭제(app/api/admin/events)와 공지 배너 스냅샷이 같이 쓴다. */
 export const EVENTS_CACHE_TAG = "events";
 
-// 루트 레이아웃이 모든 페이지에서 읽으므로 캐시한다 — 태그 무효화(어드민 변경 · 경계 지난 스냅샷) + 1시간 backstop.
-// 짧은 revalidate 는 정적 페이지 재생성을 늘려 Fluid CPU 를 먹는다(lib/config/get.ts 의 3600 근거와 같다).
+// 루트 레이아웃이 모든 페이지에서 읽으므로 캐시한다 — 태그 무효화(어드민 변경 · 경계 지난 스냅샷) + 1일 backstop.
+// 짧은 revalidate 는 정적 페이지 재생성을 늘려 Fluid CPU 를 먹는다(lib/config/get.ts 의 86400 근거와 같다).
 const cachedEventBannerSnapshot = unstable_cache(
   async (): Promise<EventBannerSnapshot> => {
     const snapshot = await getActiveEventSurfaces();
     return { banners: snapshot.banners, nextTransitionAt: snapshot.nextTransitionAt };
   },
   ["events", "active-banner-snapshot"],
-  { tags: [EVENTS_CACHE_TAG], revalidate: 3600 },
+  { tags: [EVENTS_CACHE_TAG], revalidate: 86400 },
 );
 
 /** 서버 HTML 에 실을 배너 스냅샷. 실패는 캐시하지 않고 빈 스냅샷(배너는 종전처럼 하이드레이션 뒤 조회) — 루트 레이아웃이 부르므로 던지지 않는다. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import type {
   AuthReconcileInput,
 } from "@/lib/auth-reconcile";

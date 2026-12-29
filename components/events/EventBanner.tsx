@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { EVENT_TYPE_LABEL, type BannerSurface } from "@/lib/events/types";
 import { useActiveEvents } from "./useActiveEvents";
 

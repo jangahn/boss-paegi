@@ -1,12 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useBfcacheReset } from "@/lib/use-bfcache-reset";
 import { startOAuth, type OAuthProvider } from "@/lib/auth-oauth";
 import { ensureAuth } from "@/lib/auth-client";
+import { warmFunctions } from "@/lib/http/warm-functions";
 import { safeNext } from "@/lib/oauth-metadata";
 import { signInReviewer } from "@/lib/supabase/client";
 import { Spinner } from "@/components/Spinner";
@@ -101,6 +102,8 @@ export function LoginForm({ supportEmail }: { supportEmail?: string }) {
   useEffect(() => {
     if (redirectUnfinishedOAuthFlow()) return;
     mountedRef.current = true;
+    // 로그인 버튼이 처음 부르는 함수 — 주기 호출이 없어 식어 있으므로 화면을 여는 동안 켜 둔다.
+    warmFunctions(["/api/auth/prepare-signup"]);
     return () => {
       mountedRef.current = false;
       authAbortRef.current?.abort(

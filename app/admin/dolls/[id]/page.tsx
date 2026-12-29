@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth-server";
 import { getDoll } from "@/lib/admin-dolls";

@@ -8,6 +8,18 @@ export function isMemberOnlyPath(pathname: string): boolean {
 }
 
 /**
+ * 빌드 때 만들어 CDN 이 바로 주는 화면 — 링크가 미리 읽어도 함수가 켜지지 않는다(components/Link).
+ * 정적이어도 회원 전용(`/account` 등)은 미리 읽기가 proxy 를 켜므로 넣지 않는다.
+ * 빌드 뒤 `scripts/qa/assert-static-pages.mjs` 가 실제 산출물과 대조한다.
+ */
+export const STATIC_PAGES = ["/", "/play", "/leaderboard", "/gallery", "/badges", "/faq", "/login"] as const;
+
+export function isStaticPage(href: string): boolean {
+  const pathname = href.split(/[?#]/, 1)[0];
+  return STATIC_PAGES.some((p) => pathname === p);
+}
+
+/**
  * Browser Auth coordination owns the complete `/auth` subtree. Global UI that
  * initializes or reads the ordinary Supabase client must not mount there:
  * callback/recovery pages need an isolated H -> S critical section with zero

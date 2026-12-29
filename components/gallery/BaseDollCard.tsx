@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { playJelly } from "@/lib/motion";
 import { clearPlayDollSource, markPlayDollSource, PLAY_TRANSITION } from "@/lib/view-transition";
 import { FadeImg } from "@/components/FadeImg";

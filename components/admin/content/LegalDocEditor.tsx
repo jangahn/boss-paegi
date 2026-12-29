@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Spinner } from "@/components/Spinner";
 import { ModalShell } from "@/components/ModalShell";
 import { moveItem } from "@/lib/reorder";

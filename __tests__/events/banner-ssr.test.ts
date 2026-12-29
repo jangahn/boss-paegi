@@ -18,11 +18,11 @@ test("스냅샷 경계: 경계 시각이 지나면(같은 시각 포함) 낡음,
   assert.deepEqual(EMPTY_EVENT_BANNER_SNAPSHOT, { banners: { home: null, gallery: null, leaderboard: null }, nextTransitionAt: null });
 });
 
-test("서버 캐시: 태그 events + 1시간 backstop, 실패는 캐시 없이 빈 스냅샷, 경계 지나면 즉시 만료(expire 0) — 팝업은 싣지 않는다", () => {
+test("서버 캐시: 태그 events + 1일 backstop, 실패는 캐시 없이 빈 스냅샷, 경계 지나면 즉시 만료(expire 0) — 팝업은 싣지 않는다", () => {
   const s = source("lib/events/banner-snapshot-server.ts");
   assert.match(s, /^import "server-only";/);
   assert.match(s, /export const EVENTS_CACHE_TAG = "events";/);
-  assert.match(s, /\{ tags: \[EVENTS_CACHE_TAG\], revalidate: 3600 \}/);
+  assert.match(s, /\{ tags: \[EVENTS_CACHE_TAG\], revalidate: 86400 \}/);
   assert.match(s, /return \{ banners: snapshot\.banners, nextTransitionAt: snapshot\.nextTransitionAt \};/);
   assert.doesNotMatch(s, /popup/);
   assert.match(s, /catch \(error\) \{\s*log\.warn\("events\.banner_snapshot_fail", errInfo\(error\)\);\s*return EMPTY_EVENT_BANNER_SNAPSHOT;/);

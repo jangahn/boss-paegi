@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { AdminOrder } from "@/lib/admin-types";
 import { fmtKst, STATUS_COLOR, won, shortId, payRouteLabel } from "@/lib/admin-format";
 import { RefundButton } from "@/components/admin/RefundButton";

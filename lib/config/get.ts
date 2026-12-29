@@ -38,15 +38,16 @@ async function readRow(key: DomainKey): Promise<Row | null> {
 
 // unstable_cache: 도메인 태그로 캐시(전역, per-user 아님). 쓰기 시 revalidateTag(configTag,'max') 로 태그 stale 표시
 // → 다음 읽기에 갱신(stale-while-revalidate). 즉시 read-your-writes 아님.
-// revalidate(backstop TTL): tag 무효화가 어떤 이유로 안 들어도 ≤1h 내 자동 갱신(발행 미반영 영구화 방지).
-//   3600 인 이유: 루트 레이아웃(app/layout.tsx)이 이 캐시를 읽어 전 페이지의 ISR revalidate 가 이 값을 상속.
-//   60 이면 /(홈)·/gallery·/leaderboard 등이 60초마다 재생성 → ISR write·Fluid CPU 폭증
-//   (2026-07-07 실측: 홈 / 이 ISR write·Active CPU 양쪽 1위). config 는 예약 개념이 없고 발행은 항상
-//   revalidateTag('config:*') 로 즉시 반영되므로 backstop 을 길게 잡아도 신선도 손실 없음.
+// revalidate(backstop TTL): tag 무효화가 어떤 이유로 안 들어도 ≤1일 내 자동 갱신(발행 미반영 영구화 방지).
+//   86400 인 이유: 루트 레이아웃(app/layout.tsx)이 이 캐시를 읽어 전 페이지의 ISR revalidate 가 이 값을 상속.
+//   짧으면 내용이 그대로여도 /(홈)·/gallery·/leaderboard 등이 주기마다 재생성 → ISR write·Fluid CPU 낭비
+//   (2026-07-07 실측: 60초일 때 홈 / 이 ISR write·Active CPU 양쪽 1위, 1시간일 때도 가동 감시가 하루 24회 재생성).
+//   config 는 예약 개념이 없고 발행은 항상 revalidateTag('config:*') 로 즉시 반영되므로 backstop 을 길게 잡아도
+//   신선도 손실 없음(DB 를 직접 고친 경우만 최대 1일). 하한은 scripts/qa/assert-static-pages.mjs 가 빌드에서 고정.
 function cachedRead(key: DomainKey): Promise<Row | null> {
   return unstable_cache(() => readRow(key), ["app_settings", key], {
     tags: [configTag(key)],
-    revalidate: 3600,
+    revalidate: 86400,
   })();
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { FadeImg } from "@/components/FadeImg";
 import { shortId, fmtKst } from "@/lib/admin-format";
 import type { AdminDoll, DollState } from "@/lib/admin-dolls";

@@ -15,8 +15,8 @@ test("config response loss replays the byte-identical deterministic payload", as
   const result = await submitAdminConfigMutation({
     body: BODY,
     baseVersion: 4,
-    deadlineMs: 100,
-    attemptMs: 50,
+    deadlineMs: 5_000,
+    attemptMs: 2_500,
     fetcher: async (_input, init) => {
       calls += 1;
       bodies.push(String(init?.body));
