@@ -944,6 +944,11 @@ v1.25 (2026-09-08, 롤 7종 — 사장님·신입·친구 신설, 동료→친�
 - OAuth 카탈로그 무결성(`scripts/qa/oauth-relation-fingerprints.mjs`)의 `public.dolls` 릴레이션 지문을 0120 CHECK 재정의에 맞춰 갱신(디스커버리 `--discover` 실측값, 다른 12 릴레이션 불변).
 - 테스트: `roles_v2.pgtap.sql`(CHECK 7종·coworker 거절·함수 allowlist·리맵 잔존 0), `score-tiers`(5롤·10단계 발행행 → 7롤 정규화·alias 제거·desc 충전), `prompt-golden`(v1 4롤 byte-identity 유지·7롤 조립·alias 정규화), `report-presentation`(7롤 순회).
 
+v1.67.1 (2026-12-29, 의존성 보안 업그레이드 — CI 보안 검사 게이트 해소; 화면 변화 없음, 마이그레이션 없음):
+- **배경**: 9월 뒤 공개된 취약점으로 `npm run audit` 이 실패해 모든 PR 의 CI 가 막혔다. 공유 이미지에 쓰는 `next/og` 의 원격 코드 실행, 이미지 최적화 API 의 원격 코드 실행, Sentry 터널 경로의 미들웨어 우회가 들어 있다.
+- `next` · `eslint-config-next` 16.3.4 → 16.4.6(현재 알려진 취약점이 없는 가장 가까운 버전), `sharp` 0.35.6, `zod` 4.6.7. `@sentry/nextjs` 는 10.76.1 로 고정한다 — 10.75.1 까지는 터널 우회, 10.76.2 부터는 빌드 플러그인 취약점이 있다.
+- 간접 의존성은 `overrides` 로 올린다(`glob` 14.0.6 · `minimatch` 11.0.30 · `brace-expansion` 5.0.13), 나머지는 잠금 파일에서 범위 안 최신으로.
+
 v1.67 (2026-09-25, 안 쓰는 갤러리 후킹 토스트 삭제 — 화면 변화 없음; 마이그레이션 없음):
 - `components/gallery/HookToast.tsx` 삭제 — v0.22 기본 부장님 카드 ⋯ 메뉴의 가입 유도 토스트였는데 v1.42 · v1.44 에서 가입 후킹을 바꾸며(잠금 카드 무상호작용, 사용자 결정) 화면에서 쓰이지 않고 파일과 테스트 검사만 남아 있었다. 테스트(`frontend-lifecycle`)의 토스트 검사와 `lib/gallery-cta.ts` 주석의 토스트 언급도 정리. 이미지 페이드 관련 낡은 주석은 v1.65 에서 정리했다.
 
