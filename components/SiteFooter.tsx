@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { usePathname } from "next/navigation";
 import type { BusinessInfo } from "@/lib/config/domains/business-info";
 import { SITE_FOOTER_ATTRIBUTE } from "@/lib/page-loading";

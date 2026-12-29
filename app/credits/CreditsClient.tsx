@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Spinner } from "@/components/Spinner";
 import { useBfcacheReset } from "@/lib/use-bfcache-reset";
 import { perUnitPrice, type CreditProduct } from "@/lib/credit-products";
@@ -13,6 +13,7 @@ import { CREDITS_OFFER_COPY } from "@/lib/pay/display-evidence";
 import { CHECKOUT_WITHDRAWAL_CONFIRMATION } from "@/lib/pay/withdrawal-evidence";
 import { payErrorAction, payErrorMessage } from "@/lib/pay/error-catalog";
 import { waitForPortOnePayment } from "@/lib/pay/client-portone-payment";
+import { warmFunctions } from "@/lib/http/warm-functions";
 
 import {
   clientMutationResponseNeedsReconciliation,
@@ -64,6 +65,11 @@ export function CreditsClient({
       if (lifecycleRef.current === controller) lifecycleRef.current = null;
     };
   }, []);
+
+  // 결제 버튼이 처음 부르는 함수 — 주기 호출이 없어 식어 있으므로 화면을 보는 동안 켜 둔다.
+  useEffect(() => {
+    if (enabled) warmFunctions(["/api/pay/checkout"]);
+  }, [enabled]);
 
   // 법적 동의는 서버 proxy 가 렌더 전 게이트(미동의면 여기 안 옴). 진입 시 클라 동의 가드 불필요.
   // 결제창(리다이렉트) 갔다가 뒤로가기 → bfcache 복원 시 멈춘 스피너(pending) 해제.

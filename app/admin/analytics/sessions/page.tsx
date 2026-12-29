@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth-server";
 import { getRecentSessions } from "@/lib/admin-analytics";
 import { endReasonLabel, fmtKst } from "@/lib/admin-format";

@@ -9,7 +9,7 @@
     "predev": "node scripts/qa/run-node22-command.mjs node scripts/qa/assert-node-major.mjs",
     "dev": "node scripts/qa/run-node22-command.mjs node node_modules/next/dist/bin/next dev --hostname 0.0.0.0",
     "prebuild": "node scripts/qa/assert-node-major.mjs",
-    "build": "node scripts/qa/assert-node-major.mjs && next build",
+    "build": "node scripts/qa/assert-node-major.mjs && next build && node scripts/qa/assert-static-pages.mjs",
     "prestart": "node scripts/qa/assert-node-major.mjs",
     "start": "node scripts/qa/assert-node-major.mjs && next start",
     "lint": "eslint",

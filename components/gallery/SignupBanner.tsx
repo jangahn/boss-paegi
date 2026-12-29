@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ctaFor, type ViewerState } from "@/lib/gallery-cta";
 import { useMarketingCopy } from "@/components/MarketingCopyProvider";
 

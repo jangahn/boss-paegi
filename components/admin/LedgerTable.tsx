@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { LedgerRow } from "@/lib/admin-types";
 import { fmtKst, shortId } from "@/lib/admin-format";
 

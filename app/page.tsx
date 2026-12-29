@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import Image from "next/image";
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";

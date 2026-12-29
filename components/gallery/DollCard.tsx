@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { playJelly } from "@/lib/motion";
 import { Spinner } from "@/components/Spinner";
 import { FadeImg } from "@/components/FadeImg";

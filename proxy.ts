@@ -32,7 +32,7 @@ import {
 //  · 로그인+미동의: 모든(비예외) 페이지 → /consent (우회 불가, 동의/로그아웃만).
 //  · 로그인+완료: 정상. /login 접근 시 next(또는 /)로.
 // 게이트는 GET/HEAD 문서/RSC 내비에만 — POST/Server Action 은 endpoint requireMember 가 처리.
-// 정적/_next 는 matcher 제외, /api·/auth·/consent 는 isConsentExempt.
+// 정적/_next 는 matcher 제외, /api·/auth·/consent 는 isConsentExempt. 비회원 화면은 matcher 조건에 걸리지 않아 실행되지 않는다.
 
 /**
  * Generic proxy work is intentionally cookie-read-only. A response that
@@ -353,10 +353,66 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+/**
+ * 검사가 필요한 요청에만 켠다(v1.68) — Vercel 은 CDN 캐시를 보기 전에 proxy 를 실행하므로, 조건 없는 matcher 는
+ * 정적 화면을 보기만 해도 함수를 켠다. 아래 조건에 하나도 걸리지 않는 비회원 화면, 봇, 가동 감시는 CDN 이 바로 응답한다.
+ * 조건은 빌드 때 라우팅 규칙으로 바뀌므로 상수 리터럴만 쓸 수 있다(변수 참조 금지).
+ *
+ * 회원 판별은 세션 쿠키 그대로 한다 — `"is_anonymous":true` 를 base64url 로 옮긴 조각(정렬 3가지)이 있는 쿠키 1개뿐이면
+ * 비회원이고, 그 밖(회원, 나뉜 쿠키, 중복, 손상)은 전부 켠다. 쿠키 형식이 바뀌면 모두 켜지는 쪽으로 틀린다.
+ * `__tests__/auth/proxy-matcher.test.ts` 가 조각, 상태별 실행 여부를 고정한다.
+ */
 export const config = {
-  // 동의 게이트/세션 리프레시는 **문서/RSC 내비**에만. 정적 asset·_next·특수파일 제외
-  // (미동의 사용자의 JS/CSS/img/font 요청이 /consent 로 redirect → 페이지 깨짐 방지).
   matcher: [
-    "/((?!_next/|monitoring|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest|opengraph-image|twitter-image|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|json|woff|woff2)$).*)",
+    // ① 로그인 처리 화면(응답 헤더) ② 회원 전용 화면(비회원은 /login) — lib/routes.ts MEMBER_ONLY_PAGES
+    "/auth/:path*",
+    "/generate/:path*",
+    "/credits/:path*",
+    "/account/:path*",
+    "/admin/:path*",
+    // ③ 회원이거나 읽을 수 없는 세션 쿠키 — 운영 Supabase 쿠키 이름(Vercel 의 cookie 조건)
+    {
+      source: "/((?!_next/|monitoring|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest|opengraph-image|twitter-image|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|json|woff|woff2)$).*)",
+      has: [{ type: "cookie", key: "sb-jxnzolkmeqjvrnzikcmb-auth-token" }],
+      missing: [
+        {
+          type: "cookie",
+          key: "sb-jxnzolkmeqjvrnzikcmb-auth-token",
+          value: "base64-.*(?:ImlzX2Fub255bW91cyI6dHJ1Z|Jpc19hbm9ueW1vdXMiOnRydW|iaXNfYW5vbnltb3VzIjp0cnVl).*",
+        },
+      ],
+    },
+    {
+      source: "/((?!_next/|monitoring|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest|opengraph-image|twitter-image|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|json|woff|woff2)$).*)",
+      has: [{ type: "cookie", key: "sb-jxnzolkmeqjvrnzikcmb-auth-token.0" }],
+    },
+    // ④ 같은 판별을 쿠키 이름과 무관하게 — 로컬 Supabase, 중복 쿠키, 빠진 조각까지
+    {
+      source: "/((?!_next/|monitoring|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest|opengraph-image|twitter-image|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|json|woff|woff2)$).*)",
+      has: [{ type: "header", key: "cookie", value: "(?:.*;\\s*)?sb-[^=;]+-auth-token(?:\\.\\d+)?=.*" }],
+      missing: [
+        {
+          type: "header",
+          key: "cookie",
+          value:
+            "(?:(?!\\s*sb-[^=;]+-auth-token(?:\\.\\d+)?=)[^;]*;)*\\s*sb-[^=;]+-auth-token=base64-[^;]*(?:ImlzX2Fub255bW91cyI6dHJ1Z|Jpc19hbm9ueW1vdXMiOnRydW|iaXNfYW5vbnltb3VzIjp0cnVl)[^;]*(?:;(?!\\s*sb-[^=;]+-auth-token(?:\\.\\d+)?=)[^;]*)*",
+        },
+      ],
+    },
+    // ⑤ 로그인 진행 중 쿠키(lib/cookies.ts OAUTH_FLOW_*_COOKIE_PREFIX)
+    {
+      source: "/((?!_next/|monitoring|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest|opengraph-image|twitter-image|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|json|woff|woff2)$).*)",
+      has: [{ type: "header", key: "cookie", value: ".*boss-paegi-oauth-(?:flow|proof)-.*" }],
+    },
+    // ⑥ 세션 정리 확인 요청(HEAD, lib/auth-reconcile.ts AUTH_RECONCILE_PROBE_HEADER)
+    {
+      source: "/((?!_next/|monitoring|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest|opengraph-image|twitter-image|icon|apple-icon|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|json|woff|woff2)$).*)",
+      has: [{ type: "header", key: "x-boss-paegi-auth-cookie-probe" }],
+    },
+    // ⑦ 같은 사이트에서 왔다는 표시가 없는 API 요청(교차 출처 차단). 자체 비밀값과 서명으로 인증하는 크론, 웹훅은 제외
+    {
+      source: "/api/((?!ops/|pay/webhook$|fal/webhook$|fal/face-webhook$|fal/pick-webhook$).*)",
+      missing: [{ type: "header", key: "sec-fetch-site", value: "same-origin" }],
+    },
   ],
 };

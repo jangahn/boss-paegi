@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { FadeImg } from "@/components/FadeImg";
 import { useExitClone } from "@/components/motion/useExitClone";

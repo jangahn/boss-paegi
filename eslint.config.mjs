@@ -15,6 +15,25 @@ const eslintConfig = defineConfig([
     rules: { "boss-paegi/no-direct-financial-write": "error" },
   },
   {
+    // 앱 안 이동은 components/Link 하나로 — 동적 화면을 미리 읽어 함수를 켜는 링크가 다시 생기지 않게 한다.
+    files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"],
+    ignores: ["components/Link.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "next/link",
+              importNames: ["default"],
+              message: "components/Link 를 쓰세요(정적 화면만 미리 읽습니다).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // `_`-prefix = 의도적 미사용(코드베이스 관례) — 표준 ignore 패턴으로 존중.
     // 예: selectProvider(_key) 향후 확장점. `_` 안 붙은 진짜 미사용은 그대로 경고.
     rules: {

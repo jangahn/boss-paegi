@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { PendingLinkLabel } from "@/components/PendingLinkLabel";
 
 /**
@@ -42,7 +42,7 @@ export function Pagination({ page, totalPages, hrefFor }: Props) {
 function Cell({ href, disabled, label }: { href: string; disabled: boolean; label: string }) {
   if (disabled) return <span className={`${BASE} ${DISABLED}`}>{label}</span>;
   return (
-    <Link href={href} className={`${BASE} ${ENABLED}`}>
+    <Link href={href} dimWhenPending={false} className={`${BASE} ${ENABLED}`}>
       <PendingLinkLabel>{label}</PendingLinkLabel>
     </Link>
   );
