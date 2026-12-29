@@ -8,6 +8,7 @@ import {
   OAUTH_DEIDENTIFIED_REASON_CONSTRAINT_EXPRESSION,
   OAUTH_TARGET_IDENTITY_CONSTRAINT_EXPRESSION,
   readOAuthCatalogFunctionManifest,
+  withRedefinedOAuthFunctions,
 } from "./apply-oauth-production-rollout.mjs";
 import {
   OAUTH_CATALOG_RELATION_NAMES,
@@ -23,13 +24,14 @@ export function renderOAuthCatalogIntegrityQuery(
   expandSql,
   dependencySources,
   stage = "expand",
+  redefinitions = [],
 ) {
   if (stage !== "expand" && stage !== "contract") {
     throw new Error("oauth_catalog_stage_invalid");
   }
-  const manifest = readOAuthCatalogFunctionManifest(
-    expandSql,
-    dependencySources,
+  const manifest = withRedefinedOAuthFunctions(
+    readOAuthCatalogFunctionManifest(expandSql, dependencySources),
+    redefinitions,
   );
   const values = manifest
     .map(
@@ -1794,6 +1796,7 @@ export async function main() {
     expandSql,
     scoreSubmissionIntegritySql,
     userMutationLockOrderSql,
+    sessionLiveSql,
   ] = await Promise.all([
     readFile(
       new URL(
@@ -1816,6 +1819,13 @@ export async function main() {
       ),
       "utf8",
     ),
+    readFile(
+      new URL(
+        "../../supabase/migrations/0135_auth_session_live_after_receipt_prune.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
   ]);
   process.stdout.write(
     renderOAuthCatalogIntegrityQuery(
@@ -1825,6 +1835,7 @@ export async function main() {
         userMutationLockOrderSql,
       },
       stage,
+      [{ name: "oauth_current_auth_session_live", sql: sessionLiveSql }],
     ),
   );
 }

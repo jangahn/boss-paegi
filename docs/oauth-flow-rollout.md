@@ -260,7 +260,9 @@ badge·highlight·telemetry·source session을 제거하거나 비식별화해 `
 종결한다. target profile이 삭제됐거나 없으면 deadline을 기다리지 않고 같은
 scrub을 수행한다. old JWT는 현재 `auth.sessions`의 exact `(session,user,
 created_at)`가 살아 있을 때만 RLS/server read를 통과하며, flow/cleanup 삭제가
-남긴 영구 session-ID tombstone은 같은 UUID의 Auth session 재사용도 막는다.
+남긴 영구 session-ID tombstone은 같은 UUID의 Auth session 재사용도 막는다. tombstone보다
+먼저 만들어진 session은 원래 session이므로 계속 유효하다(0135) — receipt 보존 기한이 지나도
+쓰고 있는 회원의 로그인은 끊기지 않는다.
 
 target 기존회원 또는 이미 다른 source가 target을 선점한 경우에는 exact
 no-transfer receipt를 남기고 source를 즉시 quarantine한 뒤 같은 recovery/scrub

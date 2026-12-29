@@ -5,7 +5,7 @@
 -- sign-out, flow-scoped anonymous migration, expiry, retention, and ACLs.
 
 begin;
-select plan(362);
+select plan(366);
 
 create temporary table oauth_test_results (
   name text primary key,
@@ -8337,8 +8337,121 @@ select set_config(
 );
 set local role authenticated;
 select ok(
+  public.oauth_current_auth_session_live(),
+  'a session created before its tombstone stays live'
+);
+reset role;
+
+insert into auth.sessions(id, user_id, created_at, updated_at)
+values (
+  '93200000-0000-4000-8000-000000000193',
+  '93100000-0000-4000-8000-000000000190',
+  pg_catalog.clock_timestamp() + interval '1 minute',
+  pg_catalog.clock_timestamp()
+);
+insert into public.oauth_auth_session_id_tombstones(
+  session_id,
+  tombstoned_at,
+  reason
+)
+values (
+  '93200000-0000-4000-8000-000000000193',
+  pg_catalog.clock_timestamp(),
+  'flow_target'
+);
+select set_config(
+  'request.jwt.claims',
+  pg_catalog.jsonb_build_object(
+    'sub', '93100000-0000-4000-8000-000000000190',
+    'role', 'authenticated',
+    'session_id', '93200000-0000-4000-8000-000000000193'
+  )::text,
+  true
+);
+set local role authenticated;
+select ok(
   not public.oauth_current_auth_session_live(),
-  'a historical session tombstone overrides a concurrently retained Auth row'
+  'a session created after its tombstone is rejected even when its Auth row exists'
+);
+reset role;
+
+-- 2026-12-29 무한 새로고침: 끝난 로그인 절차를 35일 뒤 지워도 그 로그인으로 만든 세션은 계속 쓸 수 있어야 한다.
+insert into auth.sessions(id, user_id, created_at, updated_at)
+values (
+  '93200000-0000-4000-8000-000000000194',
+  '93100000-0000-4000-8000-000000000190',
+  pg_catalog.clock_timestamp() - interval '35 days 1 hour 1 minute',
+  pg_catalog.clock_timestamp()
+);
+with stamp as materialized (
+  select pg_catalog.clock_timestamp() as now_at
+)
+insert into public.oauth_flow_intents (
+  flow_id,
+  source_user_id,
+  source_session_id,
+  source_is_anonymous,
+  provider,
+  requested_next,
+  state,
+  target_user_id,
+  target_session_id,
+  target_access_token_sha256,
+  target_refresh_token_sha256,
+  destination,
+  action,
+  created_at,
+  expires_at,
+  claimed_at,
+  finished_at,
+  released_at
+)
+select
+  '93000000-0000-4000-8000-000000000194',
+  '93100000-0000-4000-8000-000000000195',
+  '93200000-0000-4000-8000-000000000195',
+  false,
+  'kakao',
+  '/',
+  'completed',
+  '93100000-0000-4000-8000-000000000190',
+  '93200000-0000-4000-8000-000000000194',
+  pg_catalog.repeat('a', 64),
+  pg_catalog.repeat('b', 64),
+  '/',
+  'continue',
+  stamp.now_at - interval '35 days 1 hour 2 minutes',
+  stamp.now_at - interval '35 days 52 minutes',
+  stamp.now_at - interval '35 days 1 hour 1 minute',
+  stamp.now_at - interval '35 days 1 hour',
+  stamp.now_at - interval '35 days 59 minutes'
+from stamp;
+select is(
+  (public.prune_oauth_flow_intents(500)->>'prunedTerminal')::integer,
+  1,
+  'an expired login receipt is pruned while its session is still in use'
+);
+select ok(
+  exists (
+    select 1
+      from public.oauth_auth_session_id_tombstones
+     where session_id = '93200000-0000-4000-8000-000000000194'
+  ),
+  'pruning still tombstones the target session ID against reuse'
+);
+select set_config(
+  'request.jwt.claims',
+  pg_catalog.jsonb_build_object(
+    'sub', '93100000-0000-4000-8000-000000000190',
+    'role', 'authenticated',
+    'session_id', '93200000-0000-4000-8000-000000000194'
+  )::text,
+  true
+);
+set local role authenticated;
+select ok(
+  public.oauth_current_auth_session_live(),
+  'pruning a login receipt never logs out the member who is still using it'
 );
 reset role;
 

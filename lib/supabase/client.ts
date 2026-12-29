@@ -13,6 +13,7 @@ import { PUBLIC_ENV } from "@/lib/env";
 import { supabaseAuthCookieOptions } from "@/lib/supabase/auth-cookie-options";
 import {
   AuthClient,
+  createClient as createSupabaseClient,
   type LockFunc,
   type Session,
 } from "@supabase/supabase-js";
@@ -23,6 +24,9 @@ import {
 import {
   isInvalidSessionReadError,
 } from "@/lib/auth-read-policy";
+import {
+  readCurrentAuthSessionState,
+} from "@/lib/auth-session-live";
 import {
   failClosedSupabaseAuthLock,
   runAuthCrossContextExclusive,
@@ -1157,15 +1161,34 @@ export function reconcileBrowserSupabaseSession(
         session.access_token,
       );
     if (
-      authoritative.error !== null ||
-      authoritative.data.user === null
+      authoritative.error !== null &&
+      !isInvalidSessionReadError(authoritative.error)
     ) {
-      if (
-        authoritative.error !== null &&
-        !isInvalidSessionReadError(authoritative.error)
-      ) {
-        throw authoritative.error;
-      }
+      throw authoritative.error;
+    }
+    const authoritativeUser = authoritative.data.user;
+    // 서버는 토큰 검증 뒤 DB 의 세션 판정까지 본다(lib/supabase/middleware.ts). 같은 판정을 하지 않으면
+    // 서버가 거부한 세션을 살아 있다고 돌려보내 이 화면과 원래 화면을 끝없이 오간다.
+    const sessionState =
+      authoritative.error !== null || authoritativeUser === null
+        ? ({ kind: "revoked" } as const)
+        : await readCurrentAuthSessionState(() =>
+            createSupabaseClient(
+              PUBLIC_ENV.SUPABASE_URL,
+              PUBLIC_ENV.SUPABASE_ANON_KEY,
+              {
+                accessToken: async () => session.access_token,
+                global: { fetch: authRequestScope().fetch },
+              },
+            ).rpc("oauth_current_auth_session_live"),
+          );
+    if (sessionState.kind === "unavailable") {
+      throw sessionState.error;
+    }
+    if (
+      sessionState.kind === "revoked" ||
+      authoritativeUser === null
+    ) {
       await startSupabaseUnlockedSessionWriter(
         signal,
         async () => {
@@ -1188,7 +1211,7 @@ export function reconcileBrowserSupabaseSession(
       );
       return { kind: "absent" };
     }
-    if (authoritative.data.user.id !== expected.userId) {
+    if (authoritativeUser.id !== expected.userId) {
       throw new Error("auth_reconcile_user_mismatch");
     }
     const committed =
